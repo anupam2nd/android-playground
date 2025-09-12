@@ -1,9 +1,12 @@
-import { Text, Button, StyleSheet, View, Alert } from 'react-native';
+import { Text, Button, StyleSheet, View, Alert, Platform, PermissionsAndroid } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import DeviceInfo from 'react-native-device-info';
 import Geolocation from '@react-native-community/geolocation';
+import { NativeModules } from 'react-native';
 
 function HomeScreen() {
+  const { DualSimModule } = NativeModules;
+
   const getInfo = async () => {
     const carrier = await DeviceInfo.getCarrier();
     console.log('Carrier:', carrier);
@@ -16,11 +19,31 @@ function HomeScreen() {
     });
   };
 
-  const getImei = () => {
-    // console.log('Imei', Imei);
-    // const IMEI = require('react-native-imei');
-    // console.log(IMEI.getImei());
-    Alert.alert('IMEI: not possible');
+  async function requestSimPermission() {
+    if (Platform.OS === 'android') {
+      const granted = await PermissionsAndroid.request(
+        PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE,
+      );
+      return granted === PermissionsAndroid.RESULTS.GRANTED;
+    }
+    return false;
+  }
+
+  const getSimDetails = async () => {
+    const hasPermission = await requestSimPermission();
+    if (!hasPermission) {
+      Alert.alert('Permission denied', 'Cannot access SIM info');
+      return;
+    }
+    try {
+      const simInfo = await DualSimModule.getSimInfo();
+      const slotCount = await DualSimModule.getSlotCount();
+      Alert.alert('SIM Info', JSON.stringify(simInfo));
+      console.log('SIM Info:', simInfo);
+      console.log('Slot Count:', slotCount);
+    } catch (error) {
+      Alert.alert('Error', error.message);
+    }
   };
 
   const getBetteryPercentage = async () => {
@@ -50,7 +73,7 @@ function HomeScreen() {
   return (
     <View style={styles.container}>
       <Button title="Career" color="#831594ff" onPress={getInfo} />
-      <Button title="IMEI" color="#f194ff" onPress={getImei} />
+      <Button title="Sim Details" color="#f194ff" onPress={getSimDetails} />
       <Button
         title="BatteryInfo"
         color="#f194ff"
@@ -63,7 +86,7 @@ function HomeScreen() {
           // DeviceInfo.getAndroidId().then(androidId => {
           //   Alert.alert('Android ID:', androidId);
           // });
-          console.log(DeviceInfo)
+          console.log(DeviceInfo);
           DeviceInfo.getUniqueId().then(uniqueId => {
             Alert.alert('ios Unique ID:', uniqueId);
           });
